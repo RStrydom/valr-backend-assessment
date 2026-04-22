@@ -32,6 +32,8 @@
           echo "gradle run"
           echo "gradle test"
           echo "gradle build"
+          echo "gradle clean"
+          echo "nix build .#default"
           echo ""
         '';
 
