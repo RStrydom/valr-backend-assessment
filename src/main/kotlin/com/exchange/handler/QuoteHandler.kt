@@ -23,7 +23,7 @@ class QuoteHandler(
         .registerModule(JavaTimeModule())
         .disable(SerializationFeature.WRITE_DATES_AS_TIMESTAMPS)
 
-    private val brokerageFeePercent = 0.015 // 1.5% fee
+    private val brokerageFeePercent = BigDecimal("0.015") // 1.5% fee
 
     fun createQuote(ctx: RoutingContext) {
         try {
@@ -34,7 +34,7 @@ class QuoteHandler(
 
             val marketPrice = valrClient.getMarketPrice(currencyPair)
 
-            val fee = BigDecimal(payAmount.toDouble() * brokerageFeePercent)
+            val fee = payAmount.multiply(brokerageFeePercent)
             val netAmount = payAmount.subtract(fee)
             val receiveAmount = netAmount.divide(marketPrice)
 

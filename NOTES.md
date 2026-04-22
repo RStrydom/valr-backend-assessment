@@ -1,0 +1,8 @@
+# NOTES
+
+## Bugs I Found and How I Fixed Them
+
+### Financial Calculation Bugs
+
+- **`QuoteHandler.kt:26` - Fee rate stored as a `Double`**: Floating point can't represent `0.015` exactly. Switched to `BigDecimal("0.015")`.
+- **`QuoteHandler.kt:37` - Fee calculations**: The fee was converting to `Double`, multiplying, then wrapping back into a `BigDecimal`. Since all values are `BigDecimal` use `.multiply()`.
