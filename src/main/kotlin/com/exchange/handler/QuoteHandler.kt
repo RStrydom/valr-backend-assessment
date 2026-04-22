@@ -11,6 +11,7 @@ import com.fasterxml.jackson.module.kotlin.registerKotlinModule
 import io.vertx.ext.web.RoutingContext
 import org.slf4j.LoggerFactory
 import java.math.BigDecimal
+import java.math.RoundingMode
 
 class QuoteHandler(
     private val valrClient: ValrClient,
@@ -36,7 +37,7 @@ class QuoteHandler(
 
             val fee = payAmount.multiply(brokerageFeePercent)
             val netAmount = payAmount.subtract(fee)
-            val receiveAmount = netAmount.divide(marketPrice)
+            val receiveAmount = netAmount.divide(marketPrice, 18, RoundingMode.HALF_DOWN)
 
             val quote = Quote(
                 currencyPair = currencyPair,
