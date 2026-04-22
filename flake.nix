@@ -31,6 +31,7 @@
           echo "Commands"
           echo "gradle run"
           echo "gradle test"
+          echo "gradle test -t --info --rerun-tasks  --console=rich"
           echo "gradle build"
           echo "gradle clean"
           echo "nix build .#default"
