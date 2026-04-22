@@ -1,3 +1,8 @@
+# Nix
+.direnv/
+result
+result-*
+
 # Gradle
 .gradle/
 build/
