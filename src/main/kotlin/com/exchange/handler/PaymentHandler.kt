@@ -30,14 +30,6 @@ class PaymentHandler(
             val quoteId = body.getString("quoteId")
             val customerReference = body.getString("customerReference")
 
-            val quote = repository.findQuote(quoteId)
-            if (quote == null) {
-                ctx.response()
-                    .setStatusCode(404)
-                    .putHeader("Content-Type", "application/json")
-                    .end(objectMapper.writeValueAsString(ApiResponse.error<Nothing>("Quote not found")))
-                return
-            }
 
             val validationErrors = validator.validate(quoteId, customerReference)
             if (validationErrors.isNotEmpty()) {
@@ -45,6 +37,15 @@ class PaymentHandler(
                     .setStatusCode(400)
                     .putHeader("Content-Type", "application/json")
                     .end(objectMapper.writeValueAsString(ApiResponse.error<Nothing>(validationErrors.joinToString(", "))))
+                return
+            }
+
+            val quote = repository.findQuote(quoteId)
+            if (quote == null) {
+                ctx.response()
+                    .setStatusCode(404)
+                    .putHeader("Content-Type", "application/json")
+                    .end(objectMapper.writeValueAsString(ApiResponse.error<Nothing>("Quote not found")))
                 return
             }
 
