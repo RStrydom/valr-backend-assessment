@@ -58,8 +58,6 @@ class QuoteHandlerTest {
                     .put("side", "BUY")
             )
             .onComplete(testContext.succeeding { response ->
-                println("Received response with status code ${response.statusCode()}")
-                println("Body: ${response.bodyAsString()}")
                 testContext.verify {
 
                     assertThat(response.statusCode()).isEqualTo(201)
@@ -68,17 +66,24 @@ class QuoteHandlerTest {
             })
     }
 
-
     @Test
     fun `should return 400 for missing currency pair`(vertx: Vertx, testContext: VertxTestContext) {
-        // This test intentionally left with a basic structure
-        // It connects to a real API so may be flaky — candidate should notice this
-        testContext.completeNow()
+        whenever(valrClient.getMarketPrice("ETHZAR")).thenReturn(BigDecimal("40000"))
+
+        client.post(port, "localhost", "/quotes")
+            .sendJsonObject(
+                JsonObject()
+                    // .put("currencyPair", "ETHZAR")
+                    .put("payAmount", "40000.00")
+                    .put("side", "BUY")
+            )
+            .onComplete(testContext.succeeding { response ->
+                testContext.verify {
+                    assertThat(response.statusCode()).isEqualTo(400)
+                    assertThat(response.bodyAsJsonObject().getString("error")).isEqualTo("currency pair is required")
+                }
+                testContext.completeNow()
+            })
     }
 
-    @Test
-    fun `should create quote for valid request`(vertx: Vertx, testContext: VertxTestContext) {
-        // This test connects to VALR API — candidate should consider mocking
-        testContext.completeNow()
-    }
 }

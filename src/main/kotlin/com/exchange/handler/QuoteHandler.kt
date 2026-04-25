@@ -29,9 +29,9 @@ class QuoteHandler(
     fun createQuote(ctx: RoutingContext) {
         try {
             val body = ctx.body().asJsonObject()
-            val currencyPair = body.getString("currencyPair")
-            val payAmount = BigDecimal(body.getString("payAmount"))
-            val side = body.getString("side")
+            val currencyPair = requireNotNull<String>(body.getString("currencyPair")) { "currency pair is required" }
+            val payAmount = BigDecimal(requireNotNull<String>(body.getString("payAmount")) { "pay amount is required" })
+            val side = requireNotNull<String>(body.getString("side")) { "side is required" }
 
             val marketPrice = valrClient.getMarketPrice(currencyPair)
 
@@ -57,6 +57,12 @@ class QuoteHandler(
                 .putHeader("Content-Type", "application/json")
                 .end(objectMapper.writeValueAsString(ApiResponse.ok(quote)))
 
+        } catch (e: IllegalArgumentException) {
+            logger.warn("Invalid request: {}", e.message)
+            ctx.response()
+                .setStatusCode(400)
+                .putHeader("Content-Type", "application/json")
+                .end(objectMapper.writeValueAsString(ApiResponse.error<Nothing>(e.message ?: "Invalid request input")))
         } catch (e: Exception) {
             logger.error("Failed to create quote", e)
             ctx.response()
@@ -65,4 +71,5 @@ class QuoteHandler(
                 .end(objectMapper.writeValueAsString(ApiResponse.error<Nothing>("Failed to create quote")))
         }
     }
+
 }
