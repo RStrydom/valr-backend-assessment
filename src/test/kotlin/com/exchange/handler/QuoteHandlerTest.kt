@@ -86,4 +86,88 @@ class QuoteHandlerTest {
             })
     }
 
+    @Test
+    fun `should create quote for valid buy request`(vertx: Vertx, testContext: VertxTestContext) {
+        val currencyPair = "ETHZAR"
+        val cryptoPrice = BigDecimal("40000")
+        val payAmount = "40000.00"
+        whenever(valrClient.getMarketPrice(currencyPair)).thenReturn(cryptoPrice)
+
+        client.post(port, "localhost", "/quotes")
+            .sendJsonObject(
+                JsonObject()
+                    .put("currencyPair", currencyPair)
+                    .put("payAmount", payAmount)
+                    .put("payCurrency", "ZAR")
+                    .put("side", "BUY")
+            )
+            .onComplete(testContext.succeeding { response ->
+                testContext.verify {
+                    val data = response.bodyAsJsonObject().getJsonObject("data")
+                    println(data)
+                    assertThat(response.statusCode()).isEqualTo(201)
+                    assertThat(data.getString("id")).isNotNull()
+                    assertThat(data.getString("currencyPair")).isEqualTo(currencyPair)
+                    assertThat(data.getString("createdAt")).isNotNull()
+                    assertThat(data.getString("expiresAt")).isNotNull()
+                    assertThat(BigDecimal(data.getValue("price").toString())).isEqualByComparingTo(cryptoPrice)
+                    assertThat(BigDecimal(data.getString("payAmount"))).isEqualByComparingTo(BigDecimal(payAmount))
+                    assertThat(
+                        BigDecimal(
+                            data.getValue("fee").toString()
+                        )
+                    ).isEqualByComparingTo(BigDecimal("600")) // 40000 * 0.015 = 600
+
+                    assertThat(
+                        BigDecimal(
+                            data.getValue("receiveAmount").toString()
+                        )
+                    ).isEqualByComparingTo(BigDecimal("0.985")) // (40000 - 600) / 40000 = 39400 / 40000 = 0.985
+
+                }
+                testContext.completeNow()
+            })
+    }
+
+    @Test
+    fun `should create quote for sell request`(vertx: Vertx, testContext: VertxTestContext) {
+        val currencyPair = "ETHZAR"
+        val cryptoPrice = BigDecimal("40000")
+        val payAmount = "1.00"
+        whenever(valrClient.getMarketPrice(currencyPair)).thenReturn(cryptoPrice)
+
+        client.post(port, "localhost", "/quotes")
+            .sendJsonObject(
+                JsonObject()
+                    .put("currencyPair", currencyPair)
+                    .put("payAmount", payAmount)
+                    .put("payCurrency", "ETH")
+                    .put("side", "SELL")
+            )
+            .onComplete(testContext.succeeding { response ->
+                testContext.verify {
+                    val data = response.bodyAsJsonObject().getJsonObject("data")
+                    assertThat(response.statusCode()).isEqualTo(201)
+                    assertThat(data.getString("id")).isNotNull()
+                    assertThat(data.getString("currencyPair")).isEqualTo(currencyPair)
+                    assertThat(data.getString("createdAt")).isNotNull()
+                    assertThat(data.getString("expiresAt")).isNotNull()
+                    assertThat(BigDecimal(data.getValue("price").toString())).isEqualByComparingTo(cryptoPrice)
+                    assertThat(BigDecimal(data.getValue("payAmount").toString())).isEqualByComparingTo(
+                        BigDecimal(
+                            payAmount
+                        )
+                    )
+                    assertThat(
+                        BigDecimal(data.getValue("fee").toString())
+                    ).isEqualByComparingTo(BigDecimal("0.015")) // 1 * 0.015 = 0.015 ETH
+
+                    assertThat(
+                        BigDecimal(data.getValue("receiveAmount").toString())
+                    ).isEqualByComparingTo(BigDecimal("39400")) // (1 - 0.015) * 40000 = 39400 ZAR
+                }
+                testContext.completeNow()
+            })
+    }
+
 }

@@ -35,9 +35,22 @@ class QuoteHandler(
 
             val marketPrice = valrClient.getMarketPrice(currencyPair)
 
-            val fee = payAmount.multiply(brokerageFeePercent)
-            val netAmount = payAmount.subtract(fee)
-            val receiveAmount = netAmount.divide(marketPrice, 18, RoundingMode.HALF_DOWN)
+            val fee: BigDecimal
+            val receiveAmount: BigDecimal
+
+            when (side.uppercase()) {
+                "BUY" -> {
+                    fee = payAmount.multiply(brokerageFeePercent).setScale(4, RoundingMode.HALF_UP)
+                    receiveAmount = payAmount.subtract(fee).divide(marketPrice, 18, RoundingMode.HALF_DOWN)
+                }
+
+                "SELL" -> {
+                    fee = payAmount.multiply(brokerageFeePercent).setScale(18, RoundingMode.HALF_UP)
+                    receiveAmount = payAmount.subtract(fee).multiply(marketPrice).setScale(4, RoundingMode.HALF_DOWN)
+                }
+
+                else -> throw IllegalArgumentException("invalid side '$side', must be BUY or SELL")
+            }
 
             val quote = Quote(
                 currencyPair = currencyPair,

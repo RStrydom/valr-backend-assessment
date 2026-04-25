@@ -7,3 +7,7 @@
 - **`QuoteHandler.kt:26` - Fee rate stored as a `Double`**: Floating point can't represent `0.015` exactly. Switched to `BigDecimal("0.015")`.
 - **`QuoteHandler.kt:37` - Fee calculations**: The fee was converting to `Double`, multiplying, then wrapping back into a `BigDecimal`. Since all values are `BigDecimal` use `.multiply()`.
 - **`QuoteHandler.kt:40` - Receive amount calculations with no scale or rounding mode**: `divide()` had no scale or rounding mode set which crashes with a `ArithmeticException`. Added the highest precision for now and rounded down to not give out more currency than expected.
+
+## Logic Bugs
+
+- **`QuoteHandler.kt:40-` - `createQuote` was not using `side`**: BUY / SELL made no difference to the calculations, found via flipping working quote test. calculate fee based on side/direction and set scale and rounding appropriately. 4 for Fiat 18 for crypto.
