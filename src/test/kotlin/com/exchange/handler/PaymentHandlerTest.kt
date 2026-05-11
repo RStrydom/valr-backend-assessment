@@ -158,4 +158,89 @@ class PaymentHandlerTest {
             })
     }
 
+    @Test
+    fun `refunding unknown payment should return 404`(vertx: Vertx, testContext: VertxTestContext) {
+        client.post(port, "localhost", "/payments/non-existent/refund")
+            .send()
+            .onComplete(testContext.succeeding { response ->
+                testContext.verify {
+                    assertThat(response.statusCode()).isEqualTo(404)
+                }
+                testContext.completeNow()
+            })
+    }
+
+    @Test
+    fun `refunding a non-completed payment should return 409`(vertx: Vertx, testContext: VertxTestContext) {
+        whenever(valrClient.getMarketPrice("ETHZAR")).thenReturn(BigDecimal("40000"))
+
+        client.post(port, "localhost", "/quotes")
+            .sendJsonObject(
+                JsonObject()
+                    .put("currencyPair", "ETHZAR")
+                    .put("payAmount", "40000.00")
+                    .put("side", "BUY")
+            )
+            .onComplete(testContext.succeeding { quoteResponse ->
+                val quoteId = quoteResponse.bodyAsJsonObject().getJsonObject("data").getString("id")
+                client.post(port, "localhost", "/payments")
+                    .sendJsonObject(
+                        JsonObject()
+                            .put("quoteId", quoteId)
+                            .put("customerReference", "customer-123")
+                    )
+                    .onComplete(testContext.succeeding { paymentResponse ->
+                        val paymentId = paymentResponse.bodyAsJsonObject().getJsonObject("data").getString("id")
+                        client.post(port, "localhost", "/payments/$paymentId/refund")
+                            .send()
+                            .onComplete(testContext.succeeding { response ->
+                                testContext.verify {
+                                    assertThat(response.statusCode()).isEqualTo(409)
+                                }
+                                testContext.completeNow()
+                            })
+                    })
+            })
+    }
+
+    @Test
+    fun `refunding a completed payment should return REFUNDED`(vertx: Vertx, testContext: VertxTestContext) {
+        whenever(valrClient.getMarketPrice("ETHZAR")).thenReturn(BigDecimal("40000"))
+
+        client.post(port, "localhost", "/quotes")
+            .sendJsonObject(
+                JsonObject()
+                    .put("currencyPair", "ETHZAR")
+                    .put("payAmount", "40000.00")
+                    .put("side", "BUY")
+            )
+            .onComplete(testContext.succeeding { quoteResponse ->
+                val quoteId = quoteResponse.bodyAsJsonObject().getJsonObject("data").getString("id")
+                client.post(port, "localhost", "/payments")
+                    .sendJsonObject(
+                        JsonObject()
+                            .put("quoteId", quoteId)
+                            .put("customerReference", "customer-123")
+                    )
+                    .onComplete(testContext.succeeding { paymentResponse ->
+                        val paymentId = paymentResponse.bodyAsJsonObject().getJsonObject("data").getString("id")
+                        client.post(port, "localhost", "/payments/$paymentId/execute")
+                            .send()
+                            .onComplete(testContext.succeeding {
+                                client.post(port, "localhost", "/payments/$paymentId/refund")
+                                    .send()
+                                    .onComplete(testContext.succeeding { response ->
+                                        testContext.verify {
+                                            assertThat(response.statusCode()).isEqualTo(200)
+                                            assertThat(
+                                                response.bodyAsJsonObject().getJsonObject("data").getString("status")
+                                            ).isEqualTo("REFUNDED")
+                                        }
+                                        testContext.completeNow()
+                                    })
+                            })
+                    })
+            })
+    }
+
 }

@@ -144,4 +144,45 @@ class PaymentHandler(
                 .end(objectMapper.writeValueAsString(ApiResponse.error<Nothing>("Failed to get payment")))
         }
     }
+
+    fun refundPayment(ctx: RoutingContext) {
+        try {
+            val paymentId = ctx.pathParam("id")
+
+            val payment = repository.findPayment(paymentId)
+            if (payment == null) {
+                ctx.response()
+                    .setStatusCode(404)
+                    .putHeader("Content-Type", "application/json")
+                    .end(objectMapper.writeValueAsString(ApiResponse.error<Nothing>("Payment not found")))
+                return
+            }
+
+            if (payment.status != PaymentStatus.COMPLETED) {
+                ctx.response()
+                    .setStatusCode(409)
+                    .putHeader("Content-Type", "application/json")
+                    .end(objectMapper.writeValueAsString(ApiResponse.error<Nothing>("Can only refund completed payments")))
+                return
+            }
+
+            payment.status = PaymentStatus.REFUNDED
+            payment.updatedAt = Instant.now()
+            repository.updatePayment(payment)
+
+            logger.info("Refunded payment {}", paymentId)
+
+            ctx.response()
+                .setStatusCode(200)
+                .putHeader("Content-Type", "application/json")
+                .end(objectMapper.writeValueAsString(ApiResponse.ok(payment)))
+
+        } catch (e: Exception) {
+            logger.error("Failed to refund payment", e)
+            ctx.response()
+                .setStatusCode(500)
+                .putHeader("Content-Type", "application/json")
+                .end(objectMapper.writeValueAsString(ApiResponse.error<Nothing>("Failed to refund payment")))
+        }
+    }
 }

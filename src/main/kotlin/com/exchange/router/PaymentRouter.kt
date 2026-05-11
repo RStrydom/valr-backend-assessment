@@ -18,8 +18,8 @@ object PaymentRouter {
         router.post("/payments").handler { ctx -> paymentHandler.createPayment(ctx) }
         router.post("/payments/:id/execute").handler { ctx -> paymentHandler.executePayment(ctx) }
         router.get("/payments/:id").handler { ctx -> paymentHandler.getPayment(ctx) }
+        router.post("/payments/:id/refund").handler { ctx -> paymentHandler.refundPayment(ctx) }
 
-        // TODO: POST /payments/:id/refund — candidate implements this
         // TODO: GET /payments/:id/status — candidate implements this
 
         return router

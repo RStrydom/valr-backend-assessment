@@ -11,3 +11,9 @@
 ## Logic Bugs
 
 - **`QuoteHandler.kt:40-` - `createQuote` was not using `side`**: BUY / SELL made no difference to the calculations, found via flipping working quote test. calculate fee based on side/direction and set scale and rounding appropriately. 4 for Fiat 18 for crypto.
+
+## My Approach to the Refund Endpoint
+
+Uncommented the line in the `PaymentRouter.kt` and created the associated `refundPayment` function in the `PaymentHandler.kt`.
+Implemented via a TDD approach first creating the `404` payment not found test, followed by `409` and `200` tests for invalid and valid refunds.
+As a result I had to add additional states to the `PaymentStatus` enum.

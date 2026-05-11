@@ -7,7 +7,8 @@ enum class PaymentStatus {
     PENDING,
     PROCESSING,
     COMPLETED,
-    FAILED
+    FAILED,
+    REFUNDED
 }
 
 data class Payment(
