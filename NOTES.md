@@ -17,3 +17,11 @@
 Uncommented the line in the `PaymentRouter.kt` and created the associated `refundPayment` function in the `PaymentHandler.kt`.
 Implemented via a TDD approach first creating the `404` payment not found test, followed by `409` and `200` tests for invalid and valid refunds.
 As a result I had to add additional states to the `PaymentStatus` enum.
+
+
+## My Approach to the Payment Status Endpoint
+
+Uncommented the line in the `PaymentRouter.kt` and created the associated `getPaymentStatus` function in the `PaymentHandler.kt`.
+Implemented via a TDD approach first creating the `404` payment not found test.
+During the implementation of `statusChangeHistory` I had to make some changes due to an instruction to simulate async behaviour.
+Implemented the happy path tests for the refund and history state.

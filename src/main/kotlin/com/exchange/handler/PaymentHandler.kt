@@ -3,6 +3,7 @@ package com.exchange.handler
 import com.exchange.model.ApiResponse
 import com.exchange.model.Payment
 import com.exchange.model.PaymentStatus
+import com.exchange.model.StatusEvent
 import com.exchange.repository.PaymentRepository
 import com.exchange.validation.PaymentValidator
 import com.fasterxml.jackson.databind.ObjectMapper
@@ -89,25 +90,29 @@ class PaymentHandler(
                 ctx.response()
                     .setStatusCode(409)
                     .putHeader("Content-Type", "application/json")
-                    .end(objectMapper.writeValueAsString(ApiResponse.error<Nothing>("Payment is not in PENDING status")))
+                    .end(objectMapper.writeValueAsString(ApiResponse.error<Nothing>("Payment is not pending")))
                 return
             }
 
             payment.status = PaymentStatus.PROCESSING
             payment.updatedAt = Instant.now()
+            payment.statusChangeHistory.add(StatusEvent(PaymentStatus.PROCESSING))
             repository.updatePayment(payment)
 
-            // Simulate async processing — in real life this would be an async operation
-            payment.status = PaymentStatus.COMPLETED
-            payment.updatedAt = Instant.now()
-            repository.updatePayment(payment)
-
-            logger.info("Executed payment {}", paymentId)
+            logger.info("Executing payment {}", paymentId)
 
             ctx.response()
-                .setStatusCode(200)
+                .setStatusCode(202)
                 .putHeader("Content-Type", "application/json")
                 .end(objectMapper.writeValueAsString(ApiResponse.ok(payment)))
+
+            ctx.vertx().setTimer(500L) {
+                payment.status = PaymentStatus.COMPLETED
+                payment.updatedAt = Instant.now()
+                payment.statusChangeHistory.add(StatusEvent(PaymentStatus.COMPLETED))
+                repository.updatePayment(payment)
+                logger.info("Completed payment {}", paymentId)
+            }
 
         } catch (e: Exception) {
             logger.error("Failed to execute payment", e)
@@ -145,6 +150,42 @@ class PaymentHandler(
         }
     }
 
+    fun getPaymentStatus(ctx: RoutingContext) {
+        try {
+            val paymentId = ctx.pathParam("id")
+
+            val payment = repository.findPayment(paymentId)
+            if (payment == null) {
+                ctx.response()
+                    .setStatusCode(404)
+                    .putHeader("Content-Type", "application/json")
+                    .end(objectMapper.writeValueAsString(ApiResponse.error<Nothing>("Payment not found")))
+                return
+            }
+
+            val quote = repository.findQuote(payment.quoteId)
+
+            val body = mapOf(
+                "paymentId" to payment.id,
+                "status" to payment.status,
+                "statusChangeHistory" to payment.statusChangeHistory,
+                "quote" to quote
+            )
+
+            ctx.response()
+                .setStatusCode(200)
+                .putHeader("Content-Type", "application/json")
+                .end(objectMapper.writeValueAsString(ApiResponse.ok(body)))
+
+        } catch (e: Exception) {
+            logger.error("Failed to get payment status", e)
+            ctx.response()
+                .setStatusCode(500)
+                .putHeader("Content-Type", "application/json")
+                .end(objectMapper.writeValueAsString(ApiResponse.error<Nothing>("Failed to get payment status")))
+        }
+    }
+
     fun refundPayment(ctx: RoutingContext) {
         try {
             val paymentId = ctx.pathParam("id")
@@ -168,6 +209,7 @@ class PaymentHandler(
 
             payment.status = PaymentStatus.REFUNDED
             payment.updatedAt = Instant.now()
+            payment.statusChangeHistory.add(StatusEvent(PaymentStatus.REFUNDED))
             repository.updatePayment(payment)
 
             logger.info("Refunded payment {}", paymentId)

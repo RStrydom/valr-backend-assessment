@@ -123,7 +123,10 @@ class PaymentHandlerTest {
     }
 
     @Test
-    fun `executing a pending payment should complete it`(vertx: Vertx, testContext: VertxTestContext) {
+    fun `executing a pending payment should return 202 and PROCESSING status`(
+        vertx: Vertx,
+        testContext: VertxTestContext
+    ) {
         whenever(valrClient.getMarketPrice("ETHZAR")).thenReturn(BigDecimal("40000"))
 
         client.post(port, "localhost", "/quotes")
@@ -147,10 +150,10 @@ class PaymentHandlerTest {
                             .send()
                             .onComplete(testContext.succeeding { response ->
                                 testContext.verify {
-                                    assertThat(response.statusCode()).isEqualTo(200)
+                                    assertThat(response.statusCode()).isEqualTo(202)
                                     assertThat(
                                         response.bodyAsJsonObject().getJsonObject("data").getString("status")
-                                    ).isEqualTo("COMPLETED")
+                                    ).isEqualTo("PROCESSING")
                                 }
                                 testContext.completeNow()
                             })
@@ -227,17 +230,211 @@ class PaymentHandlerTest {
                         client.post(port, "localhost", "/payments/$paymentId/execute")
                             .send()
                             .onComplete(testContext.succeeding {
-                                client.post(port, "localhost", "/payments/$paymentId/refund")
+                                vertx.setTimer(1000L) {
+                                    client.post(port, "localhost", "/payments/$paymentId/refund")
+                                        .send()
+                                        .onComplete(testContext.succeeding { response ->
+                                            testContext.verify {
+                                                assertThat(response.statusCode()).isEqualTo(200)
+                                                assertThat(
+                                                    response.bodyAsJsonObject().getJsonObject("data")
+                                                        .getString("status")
+                                                ).isEqualTo("REFUNDED")
+                                            }
+                                            testContext.completeNow()
+                                        })
+                                }
+                            })
+                    })
+            })
+    }
+
+    @Test
+    fun `status of unknown payment should return 404`(vertx: Vertx, testContext: VertxTestContext) {
+        client.get(port, "localhost", "/payments/non-existent/status")
+            .send()
+            .onComplete(testContext.succeeding { response ->
+                testContext.verify {
+                    assertThat(response.statusCode()).isEqualTo(404)
+                }
+                testContext.completeNow()
+            })
+    }
+
+    @Test
+    fun `status endpoint should return current status, history and quote after creation`(
+        vertx: Vertx,
+        testContext: VertxTestContext
+    ) {
+        whenever(valrClient.getMarketPrice("ETHZAR")).thenReturn(BigDecimal("40000"))
+
+        client.post(port, "localhost", "/quotes")
+            .sendJsonObject(
+                JsonObject()
+                    .put("currencyPair", "ETHZAR")
+                    .put("payAmount", "40000.00")
+                    .put("side", "BUY")
+            )
+            .onComplete(testContext.succeeding { quoteResponse ->
+                val quoteId = quoteResponse.bodyAsJsonObject().getJsonObject("data").getString("id")
+                client.post(port, "localhost", "/payments")
+                    .sendJsonObject(
+                        JsonObject()
+                            .put("quoteId", quoteId)
+                            .put("customerReference", "customer-123")
+                    )
+                    .onComplete(testContext.succeeding { paymentResponse ->
+                        val paymentId = paymentResponse.bodyAsJsonObject().getJsonObject("data").getString("id")
+                        client.get(port, "localhost", "/payments/$paymentId/status")
+                            .send()
+                            .onComplete(testContext.succeeding { response ->
+                                testContext.verify {
+                                    assertThat(response.statusCode()).isEqualTo(200)
+                                    val data = response.bodyAsJsonObject().getJsonObject("data")
+                                    assertThat(data.getString("status")).isEqualTo("PENDING")
+                                    assertThat(data.getJsonArray("statusChangeHistory").size()).isEqualTo(1)
+                                    assertThat(data.getJsonObject("quote").getString("id")).isEqualTo(quoteId)
+                                }
+                                testContext.completeNow()
+                            })
+                    })
+            })
+    }
+
+    @Test
+    fun `status endpoint should return current status, history and quote after execute`(
+        vertx: Vertx,
+        testContext: VertxTestContext
+    ) {
+        whenever(valrClient.getMarketPrice("ETHZAR")).thenReturn(BigDecimal("40000"))
+
+        client.post(port, "localhost", "/quotes")
+            .sendJsonObject(
+                JsonObject()
+                    .put("currencyPair", "ETHZAR")
+                    .put("payAmount", "40000.00")
+                    .put("side", "BUY")
+            )
+            .onComplete(testContext.succeeding { quoteResponse ->
+                val quoteId = quoteResponse.bodyAsJsonObject().getJsonObject("data").getString("id")
+                client.post(port, "localhost", "/payments")
+                    .sendJsonObject(
+                        JsonObject()
+                            .put("quoteId", quoteId)
+                            .put("customerReference", "customer-123")
+                    )
+                    .onComplete(testContext.succeeding { paymentResponse ->
+                        val paymentId = paymentResponse.bodyAsJsonObject().getJsonObject("data").getString("id")
+                        client.post(port, "localhost", "/payments/$paymentId/execute")
+                            .send()
+                            .onComplete(testContext.succeeding {
+                                client.get(port, "localhost", "/payments/$paymentId/status")
                                     .send()
                                     .onComplete(testContext.succeeding { response ->
                                         testContext.verify {
                                             assertThat(response.statusCode()).isEqualTo(200)
-                                            assertThat(
-                                                response.bodyAsJsonObject().getJsonObject("data").getString("status")
-                                            ).isEqualTo("REFUNDED")
+                                            val data = response.bodyAsJsonObject().getJsonObject("data")
+                                            assertThat(data.getString("status")).isEqualTo("PROCESSING")
+                                            assertThat(data.getJsonArray("statusChangeHistory").size()).isEqualTo(2)
+                                            assertThat(data.getJsonObject("quote").getString("id")).isEqualTo(quoteId)
                                         }
                                         testContext.completeNow()
                                     })
+                            })
+                    })
+            })
+    }
+
+    @Test
+    fun `status endpoint should return current status, history and quote`(vertx: Vertx, testContext: VertxTestContext) {
+        whenever(valrClient.getMarketPrice("ETHZAR")).thenReturn(BigDecimal("40000"))
+
+        client.post(port, "localhost", "/quotes")
+            .sendJsonObject(
+                JsonObject()
+                    .put("currencyPair", "ETHZAR")
+                    .put("payAmount", "40000.00")
+                    .put("side", "BUY")
+            )
+            .onComplete(testContext.succeeding { quoteResponse ->
+                val quoteId = quoteResponse.bodyAsJsonObject().getJsonObject("data").getString("id")
+                client.post(port, "localhost", "/payments")
+                    .sendJsonObject(
+                        JsonObject()
+                            .put("quoteId", quoteId)
+                            .put("customerReference", "customer-123")
+                    )
+                    .onComplete(testContext.succeeding { paymentResponse ->
+                        val paymentId = paymentResponse.bodyAsJsonObject().getJsonObject("data").getString("id")
+                        client.post(port, "localhost", "/payments/$paymentId/execute")
+                            .send()
+                            .onComplete(testContext.succeeding {
+                                vertx.setTimer(1000L) {
+                                    client.get(port, "localhost", "/payments/$paymentId/status")
+                                        .send()
+                                        .onComplete(testContext.succeeding { response ->
+                                            testContext.verify {
+                                                assertThat(response.statusCode()).isEqualTo(200)
+                                                val data = response.bodyAsJsonObject().getJsonObject("data")
+                                                assertThat(data.getString("status")).isEqualTo("COMPLETED")
+                                                assertThat(data.getJsonArray("statusChangeHistory").size()).isEqualTo(3)
+                                                assertThat(data.getJsonObject("quote").getString("id")).isEqualTo(
+                                                    quoteId
+                                                )
+                                            }
+                                            testContext.completeNow()
+                                        })
+                                }
+                            })
+                    })
+            })
+    }
+
+    @Test
+    fun `status history should be in order`(vertx: Vertx, testContext: VertxTestContext) {
+        whenever(valrClient.getMarketPrice("ETHZAR")).thenReturn(BigDecimal("40000"))
+
+        client.post(port, "localhost", "/quotes")
+            .sendJsonObject(
+                JsonObject()
+                    .put("currencyPair", "ETHZAR")
+                    .put("payAmount", "40000.00")
+                    .put("side", "BUY")
+            )
+            .onComplete(testContext.succeeding { quoteResponse ->
+                val quoteId = quoteResponse.bodyAsJsonObject().getJsonObject("data").getString("id")
+                client.post(port, "localhost", "/payments")
+                    .sendJsonObject(
+                        JsonObject()
+                            .put("quoteId", quoteId)
+                            .put("customerReference", "customer-123")
+                    )
+                    .onComplete(testContext.succeeding { paymentResponse ->
+                        val paymentId = paymentResponse.bodyAsJsonObject().getJsonObject("data").getString("id")
+                        client.post(port, "localhost", "/payments/$paymentId/execute")
+                            .send()
+                            .onComplete(testContext.succeeding {
+                                vertx.setTimer(1000L) {
+                                    client.get(port, "localhost", "/payments/$paymentId/status")
+                                        .send()
+                                        .onComplete(testContext.succeeding { response ->
+                                            testContext.verify {
+                                                val history = response.bodyAsJsonObject()
+                                                    .getJsonObject("data")
+                                                    .getJsonArray("statusChangeHistory")
+                                                assertThat(
+                                                    history.getJsonObject(0).getString("status")
+                                                ).isEqualTo("PENDING")
+                                                assertThat(
+                                                    history.getJsonObject(1).getString("status")
+                                                ).isEqualTo("PROCESSING")
+                                                assertThat(
+                                                    history.getJsonObject(2).getString("status")
+                                                ).isEqualTo("COMPLETED")
+                                            }
+                                            testContext.completeNow()
+                                        })
+                                }
                             })
                     })
             })
