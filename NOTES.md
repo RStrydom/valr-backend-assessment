@@ -40,6 +40,7 @@ Moved input validation before the quote lookup because a missing field should be
 
 ## What I Would Do Differently With More Time
 
+- Add a TTL (Time-to-Live) for quotes so users cannot have indefinite quotes
 - Persist quotes and payments to a real store rather than in-memory.
 - Add null guards on request body fields in `PaymentHandler` so missing fields return 400 instead of 500.
 - Extract repeated testing code into helper functions or into the `@BeforeEach` function.
