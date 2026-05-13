@@ -18,10 +18,30 @@ Uncommented the line in the `PaymentRouter.kt` and created the associated `refun
 Implemented via a TDD approach first creating the `404` payment not found test, followed by `409` and `200` tests for invalid and valid refunds.
 As a result I had to add additional states to the `PaymentStatus` enum.
 
-
 ## My Approach to the Payment Status Endpoint
 
 Uncommented the line in the `PaymentRouter.kt` and created the associated `getPaymentStatus` function in the `PaymentHandler.kt`.
 Implemented via a TDD approach first creating the `404` payment not found test.
 During the implementation of `statusChangeHistory` I had to make some changes due to an instruction to simulate async behaviour.
 Implemented the happy path tests for the refund and history state.
+
+## My Test Strategy and What I Covered
+
+I typically used a TDD style testing approach where I would implement a failing test first and then implement the code to make that test pass.
+Tests in this assessment were done in an integration style where they all are calling the API layer.
+The Valr market rates were mocked as suggested and to have more repeatability and reproducibility.
+I mostly tested the happy path with some common errors testing.
+
+## Improvements I Made and Why
+
+**Validation order in `createPayment`**
+
+Moved input validation before the quote lookup because a missing field should be a 400, not a 404.
+
+## What I Would Do Differently With More Time
+
+- Persist quotes and payments to a real store rather than in-memory.
+- Add null guards on request body fields in `PaymentHandler` so missing fields return 400 instead of 500.
+- Extract repeated testing code into helper functions or into the `@BeforeEach` function.
+- Look up the actual decimal places per currency from the Valr public API `/v1/public/currencies` endpoint rather than hardcoding `18`.
+- Add a cancellation flow for `PENDING` and `PROCESSING` payments separate from refund.
